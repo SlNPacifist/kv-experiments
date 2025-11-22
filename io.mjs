@@ -34,5 +34,10 @@ export function initInstance() {
         rl.write(JSON.stringify(message));
     };
 
+    emitter.reply = (request, message) => {
+        message.in_reply_to = request.body.msg_id;
+        emitter.send(message);
+    }
+
     return emitter;
 }
