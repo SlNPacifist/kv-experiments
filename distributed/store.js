@@ -5,8 +5,7 @@ module.exports = function initStore(node, coordinator) {
 
     node.on('store_read', (req) => {
         if (!store.has(req.body.key)) {
-            node.reply(req, { type: 'error', code: 20, text: `Key ${req.body.key} was not found` });
-            return;
+            store.set(req.body.key, null);
         }
         node.reply(req, { type: 'read_ok', value: store.get(req.body.key) });
     });
@@ -18,8 +17,7 @@ module.exports = function initStore(node, coordinator) {
 
     node.on('store_cas', (req) => {
         if (!store.has(req.body.key)) {
-            node.reply(req, { type: 'error', code: 20, text: `Key ${req.body.key} was not found` });
-            return;
+            store.set(req.body.key, null);
         }
         const val = store.get(req.body.key);
         if (val !== req.body.from) {

@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 
-// import { initInstance } from '../io.mjs';
 const node = require('../node.js');
 node.main();
 
@@ -8,8 +7,7 @@ const store = new Map();
 
 node.on('read', (req) => {
     if (!store.has(req.body.key)) {
-        node.reply(req, { type: 'error', code: 20, text: `Key ${req.body.key} was not found` });
-        return;
+        store.set(req.body.key, null);
     }
     node.reply(req, { type: 'read_ok', value: store.get(req.body.key) });
 });
@@ -21,8 +19,7 @@ node.on('write', (req) => {
 
 node.on('cas', (req) => {
     if (!store.has(req.body.key)) {
-        node.reply(req, { type: 'error', code: 20, text: `Key ${req.body.key} was not found` });
-        return;
+        store.set(req.body.key, null);
     }
     const val = store.get(req.body.key);
     if (val !== req.body.from) {
