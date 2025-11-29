@@ -14,7 +14,7 @@ node.on('init', (req) => {
     if (coordinators.includes(node.nodeId())) {
         initCoordinator(node, stores);
     } else {
-        initStore(node, coordinators[stores.indexOf(node.nodeId()) % coordinatorsCount]);
+        initStore(node, coordinators);
     }
 });
 node.main();

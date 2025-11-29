@@ -1,0 +1,1 @@
+2 coordinators 8 nodes every node proxies to a fixed coordinator :availability {:valid? true, :ok-fraction 0.51818806},
