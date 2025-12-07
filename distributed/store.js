@@ -17,19 +17,6 @@ module.exports = function initStore(node, coordinators) {
         node.reply(req, { type: 'write_ok' });
     });
 
-    node.on('store_cas', (req) => {
-        if (!store.has(req.body.key)) {
-            store.set(req.body.key, null);
-        }
-        const val = store.get(req.body.key);
-        if (val !== req.body.from) {
-            node.reply(req, { type: 'error', code: 22, text: `For key ${req.body.key}, expected ${req.body.from}, but had ${val}` });
-            return;
-        }
-        store.set(req.body.key, req.body.to);
-        node.reply(req, { type: 'cas_ok' });
-    });
-
     const transmit = async (req) => {
         const startCoordinatorIndex = Math.floor(Math.random() * coordinators.length);
         let tries = 0;

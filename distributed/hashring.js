@@ -15,12 +15,10 @@ class Hashring {
             .sort((a, b) => a.hash.localeCompare(b.hash));
     }
 
-    getNode(key) {
-        const h = hash(key);
+    findHashIndex(h) {
         if (h > this.hashes.at(-1).hash) {
-            return this.hashes[0].nodeId;
+            return 0;
         }
-
         let left = 0;
         let right = this.hashes.length - 1;
         while (left !== right) {
@@ -31,7 +29,20 @@ class Hashring {
                 left = mid + 1;
             }
         }
-        return this.hashes[left].nodeId;
+        return left;
+    }
+
+    getNodes(key, amount) {
+        let res = new Set();
+        let idx = this.findHashIndex(hash(key));
+        while (res.size < amount) {
+            res.add(this.hashes[idx].nodeId);
+            idx += 1;
+            if (idx == this.hashes.length) {
+                idx = 0;
+            }
+        }
+        return [...res];
     }
 }
 
