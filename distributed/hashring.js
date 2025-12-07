@@ -5,8 +5,14 @@ function hash(key) {
 }
 
 class Hashring {
-    constructor(nodeIds) {
-        this.hashes = nodeIds.map(nodeId => ({nodeId, hash: hash(nodeId)})).sort((a, b) => a.hash.localeCompare(b.hash));
+    constructor(nodeIds, virtualNodeMultiplicator = 100) {
+        this.hashes = nodeIds
+            .flatMap(nodeId =>
+                new Array(virtualNodeMultiplicator)
+                    .fill(nodeId)
+                    .map((nodeId, i) => ({nodeId, hash: hash(`${nodeId}_${i}`)}))
+            )
+            .sort((a, b) => a.hash.localeCompare(b.hash));
     }
 
     getNode(key) {
