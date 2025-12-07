@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 
-const transmitTimeout = 1000;
+const transmitTimeout = 100;
 
 module.exports = function initStore(node, coordinators) {
     const store = new Map();
