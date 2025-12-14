@@ -17,6 +17,10 @@ module.exports = function initCoordinator(node, stores) {
         return node.rpc(nodeId, { ...body, type, timestamp });
     }
 
+    const now = () => {
+        return Date.now() + Math.random();
+    }
+
     const requestAll = (nodeIds, threshold, makeRequest, cleanup = () => {}) => {
         return new Promise((resolve, reject) => {
             const replies = new Map();
@@ -47,7 +51,7 @@ module.exports = function initCoordinator(node, stores) {
     node.on('read', async (req) => {
         const nodeIds = hashring.getNodes(req.body.key, REPLICAS);
         log(`read key ${req.body.key} from nodes ${nodeIds}`);
-        const timestamp = Date.now();
+        const timestamp = now();
 
         try {
             let replies = await requestAll(nodeIds, R, nodeId => request(nodeId, req.body, 'store_read', timestamp));
@@ -64,7 +68,7 @@ module.exports = function initCoordinator(node, stores) {
     node.on('write', async (req) => {
         const nodeIds = hashring.getNodes(req.body.key, REPLICAS);
         log(`write key ${req.body.key} to node ${nodeIds}`);
-        const timestamp = Date.now();
+        const timestamp = now();
 
         const cleanup = (replies, fails) => {
             if (fails.size > 0) {
@@ -82,7 +86,7 @@ module.exports = function initCoordinator(node, stores) {
     node.on('cas', async (req) => {
         const nodeIds = hashring.getNodes(req.body.key, REPLICAS);
         log(`cas key ${req.body.key} from nodes ${nodeIds}`);
-        const timestamp = Date.now();
+        const timestamp = now();
 
         let replies;
         try {

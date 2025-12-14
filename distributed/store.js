@@ -14,7 +14,10 @@ module.exports = function initStore(node, coordinators) {
     });
     
     node.on('store_write', (req) => {
-        store.set(req.body.key, { value: req.body.value, timestamp: req.body.timestamp });
+        const ts = store.has(req.body.key)?.timestamp || 0;
+        if (ts < req.body.timestamp) {
+            store.set(req.body.key, { value: req.body.value, timestamp: req.body.timestamp });
+        }
         node.reply(req, { type: 'store_write_ok' });
     });
 
