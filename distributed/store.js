@@ -7,14 +7,15 @@ module.exports = function initStore(node, coordinators) {
 
     node.on('store_read', (req) => {
         if (!store.has(req.body.key)) {
-            store.set(req.body.key, null);
+            store.set(req.body.key, { value: null, timestamp: req.body.timestamp });
         }
-        node.reply(req, { type: 'read_ok', value: store.get(req.body.key) });
+        const data = store.get(req.body.key);
+        node.reply(req, { ...data, type: 'store_read_ok' });
     });
     
     node.on('store_write', (req) => {
-        store.set(req.body.key, req.body.value);
-        node.reply(req, { type: 'write_ok' });
+        store.set(req.body.key, { value: req.body.value, timestamp: req.body.timestamp });
+        node.reply(req, { type: 'store_write_ok' });
     });
 
     const transmit = async (req) => {

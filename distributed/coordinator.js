@@ -13,6 +13,10 @@ module.exports = function initCoordinator(node, stores) {
         console.error(`${new Date()}: ${msg}`);
     }
 
+    const request = (nodeId, body, type, timestamp) => {
+        return node.rpc(nodeId, { ...body, type, timestamp });
+    }
+
     const requestAll = (nodeIds, threshold, makeRequest, cleanup = () => {}) => {
         return new Promise((resolve, reject) => {
             const replies = new Map();
@@ -43,14 +47,15 @@ module.exports = function initCoordinator(node, stores) {
     node.on('read', async (req) => {
         const nodeIds = hashring.getNodes(req.body.key, REPLICAS);
         log(`read key ${req.body.key} from nodes ${nodeIds}`);
+        const timestamp = Date.now();
 
         try {
-            let replies = await requestAll(nodeIds, R, nodeId => node.rpc(nodeId, { ...req.body, type: 'store_read' }));
-            if (replies.some(r => r.value !== replies[0].value)) {
+            let replies = await requestAll(nodeIds, R, nodeId => request(nodeId, req.body, 'store_read', timestamp));
+            const value = replies.reduce((max, r) => r.timestamp > max.timestamp ? r : max, replies[0]).value;
+            if (replies.some(r => r.value !== value)) {
                 log(`Found read inconsistency for the key ${req.body.key}: ${JSON.stringify(replies)}`);
             }
-            node.reply(req, { ...replies[0], type: 'read_ok' });
-
+            node.reply(req, { value, type: 'read_ok' });
         } catch (e) {
             node.reply(req, { type: 'error', code: 14, text: e.message });
         }
@@ -59,6 +64,7 @@ module.exports = function initCoordinator(node, stores) {
     node.on('write', async (req) => {
         const nodeIds = hashring.getNodes(req.body.key, REPLICAS);
         log(`write key ${req.body.key} to node ${nodeIds}`);
+        const timestamp = Date.now();
 
         const cleanup = (replies, fails) => {
             if (fails.size > 0) {
@@ -66,8 +72,8 @@ module.exports = function initCoordinator(node, stores) {
             }
         };
         try {
-            let replies = await requestAll(nodeIds, W, nodeId => node.rpc(nodeId, { ...req.body, type: 'store_write' }), cleanup);
-            node.reply(req, { ...replies[0], type: 'write_ok' });
+            let replies = await requestAll(nodeIds, W, nodeId => request(nodeId, req.body, 'store_write', timestamp), cleanup);
+            node.reply(req, { type: 'write_ok' });
         } catch (e) {
             node.reply(req, { type: 'error', code: 14, text: e.message });
         }
@@ -76,22 +82,23 @@ module.exports = function initCoordinator(node, stores) {
     node.on('cas', async (req) => {
         const nodeIds = hashring.getNodes(req.body.key, REPLICAS);
         log(`cas key ${req.body.key} from nodes ${nodeIds}`);
+        const timestamp = Date.now();
 
         let replies;
         try {
-            replies = await requestAll(nodeIds, R, nodeId => node.rpc(nodeId, { key: req.body.key, type: 'store_read' }));
+            replies = await requestAll(nodeIds, R, nodeId => request(nodeId, { key: req.body.key }, 'store_read', timestamp));
         } catch (e) {
             node.reply(req, { type: 'error', code: 14, text: e.message });
         }
         
         log("Replies are", JSON.stringify(replies));
-        const val = replies[0].value;
-        if (replies.some(r => r.value !== val)) {
+        const value = replies.reduce((max, r) => r.timestamp > max.timestamp ? r : max, replies[0]).value;
+        if (replies.some(r => r.value !== value)) {
             log(`Found read inconsistency in cas operation for the key ${req.body.key}: ${JSON.stringify(replies)}`);
         }
 
-        if (val !== req.body.from) {
-            node.reply(req, { type: 'error', code: 22, text: `For the key ${req.body.key}, expected ${req.body.from}, but had ${val}` });
+        if (value !== req.body.from) {
+            node.reply(req, { type: 'error', code: 22, text: `For the key ${req.body.key}, expected ${req.body.from}, but had ${value}` });
             return;
         }
         
@@ -101,7 +108,7 @@ module.exports = function initCoordinator(node, stores) {
             }
         };
         try {
-            await requestAll(nodeIds, W, nodeId => node.rpc(nodeId, { key: req.body.key, value: req.body.to, type: 'store_write' }), cleanup);
+            await requestAll(nodeIds, W, nodeId => request(nodeId, { key: req.body.key, value: req.body.to }, 'store_write', timestamp), cleanup);
             node.reply(req, { type: 'cas_ok' });
         } catch (e) {
             node.reply(req, { type: 'error', code: 14, text: e.message });
