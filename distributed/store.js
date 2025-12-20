@@ -14,12 +14,27 @@ module.exports = function initStore(node, coordinators) {
     });
     
     node.on('store_write', (req) => {
-        const ts = store.has(req.body.key)?.timestamp || 0;
+        const ts = store.get(req.body.key)?.timestamp || 0;
         if (ts < req.body.timestamp) {
             store.set(req.body.key, { value: req.body.value, timestamp: req.body.timestamp });
         }
         node.reply(req, { type: 'store_write_ok' });
     });
+
+    node.on('store_cas', (req) => {
+        if (!store.has(req.body.key)) {
+            store.set(req.body.key, { value: null, timestamp: req.body.timestamp });
+        }
+
+        const record = store.get(req.body.key);
+        if (record.timestamp <= req.body.timestamp && record.value == req.body.from) {
+            record.value = req.body.to;
+            record.timestamp = req.body.timestamp;
+            node.reply(req, { type: 'store_cas_ok' });
+        } else {
+            node.reply(req, { type: 'store_cas_fail' });
+        }
+    })
 
     const transmit = async (req) => {
         const startCoordinatorIndex = Math.floor(Math.random() * coordinators.length);
